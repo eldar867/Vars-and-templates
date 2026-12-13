@@ -1,0 +1,39 @@
+---
+- name: Развертывание сайта Nginx с переменными
+  hosts: web
+  become: true
+  become_method: su
+  become_flags: "-"
+  vars:
+    app_name: "my_site"
+    root_dir: "/var/www/{{ app_name }}"
+    nginx_port: 9090
+
+  tasks:
+    - name: Создать каталог сайта
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Сгенерировать HTML-страницу
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        mode: '0644'
+
+    - name: Настроить конфигурацию Nginx
+      ansible.builtin.template:
+        src: templates/nginx_site.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_name }}.conf"
+        mode: '0644'
+
+    - name: Активировать конфигурацию (символическая ссылка)
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ app_name }}.conf"
+        dest: "/etc/nginx/sites-enabled/{{ app_name }}.conf"
+        state: link
+
+    - name: Перезагрузить Nginx
+      ansible.builtin.command: nginx -s reload
+      changed_when: true
